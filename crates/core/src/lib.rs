@@ -25,6 +25,7 @@ pub mod pose;
 pub mod quality;
 pub mod ranking;
 pub mod series;
+pub mod sharpness;
 pub mod similarity;
 pub mod taste;
 pub mod template;
