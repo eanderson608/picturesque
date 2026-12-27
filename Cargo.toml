@@ -59,6 +59,17 @@ all = { level = "warn", priority = -1 }
 # representative.
 # Release llama.cpp in dev builds too: its build script picks CMake's build
 # type from `debug`.
+[profile.dev]
+opt-level = 1
+
+# Unoptimized builds are too slow to use with a real library: light
+# optimization for our crates, full for dependencies (built once).
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.picturesque-core]
+opt-level = 3
+
 [profile.dev.package.llama-cpp-sys-2]
 opt-level = 3
 debug = false

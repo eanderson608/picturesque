@@ -247,9 +247,11 @@ The **Filters** panel beside the timeline (toggle it with the
    * - Place
      - A country, or one city in it
    * - Quality
-     - Photos whose sharpness, exposure and/or low-noise score is at least
-       25, 50 or 75% (:doc:`/reference/quality-scores`). Photos not analyzed
-       yet are hidden while a quality filter is on.
+     - Photos whose sharpness, exposure and/or low-noise score lies in a
+       range set with a two-handle slider
+       (:doc:`/reference/quality-scores`). Photos not analyzed yet are
+       hidden while a quality filter is on. The aesthetic and critique
+       scores have the same slider.
    * - Aesthetic, Critique score, Hide closed eyes, People
      - AI signals, once the models have run (:ref:`features-ai-library`)
    * - Best of each series only

@@ -3,6 +3,7 @@
   import type { PhotoFacets } from "../api";
   import { SCORE_LABELS, type Filters, type Score } from "./filters.svelte";
   import PeopleInView from "./PeopleInView.svelte";
+  import RangeSlider from "./RangeSlider.svelte";
 
   interface Props {
     filters: Filters;
@@ -23,7 +24,6 @@
     Score,
     (typeof SCORE_LABELS)[Score],
   ][];
-  const STEPS = [0, 0.25, 0.5, 0.75];
 
   const flagCount = (flag: string) =>
     facets.flags.find((f) => f.flag === flag)?.count ?? 0;
@@ -196,28 +196,13 @@
   <section data-testid="filter-quality">
     <h3>{t("filter.quality")}</h3>
     {#each SCORES as [score, label] (score)}
-      <div class="score">
-        <span>{t(label)}</span>
-        <div
-          class="toggles"
-          role="radiogroup"
-          aria-label={t("filter.minScore", { score: t(label) })}
-        >
-          {#each STEPS as min (min)}
-            <button
-              role="radio"
-              aria-checked={filters.minScores[score] === min}
-              class:on={filters.minScores[score] === min}
-              onclick={() =>
-                (filters.minScores = { ...filters.minScores, [score]: min })}
-              data-testid={`min-${score}-${min * 100}`}
-              >{min === 0
-                ? t("filter.any")
-                : t("filter.percent", { percent: min * 100 })}</button
-            >
-          {/each}
-        </div>
-      </div>
+      <RangeSlider
+        label={t(label)}
+        name={score}
+        min={filters.minScores[score]}
+        max={filters.maxScores[score]}
+        onchange={(min, max) => filters.setRange(score, min, max)}
+      />
     {/each}
     <label class="check"
       ><input

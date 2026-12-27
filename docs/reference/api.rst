@@ -87,6 +87,9 @@ Commands
    ``camera`` matches every spelling of the camera with the same display
    name (``Canon``/``EOS R5`` and ``Canon``/``Canon EOS R5``).
 
+   Each score also has an upper end (``max_sharpness``, ``max_exposure``,
+   ``max_noise``, ``max_aesthetic``, ``max_critique``), inclusive; photos
+   without the score never match either end.
    ``min_sharpness``, ``min_exposure`` and ``min_noise`` (0–1) keep photos
    whose technical score is at least that (:doc:`quality-scores`); photos
    not analyzed yet never match. ``min_aesthetic`` (0–1) does the same for

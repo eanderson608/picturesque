@@ -56,12 +56,20 @@ test("filters and sorts by quality, and shows only the best of series", async ({
   await page.screenshot({ path: test.info().outputPath("quality-sort.png") });
 
   // A sharpness threshold drops the blurred shot.
-  await page.getByTestId("min-sharpness-50").click();
+  await page.getByTestId("min-sharpness").fill("50");
   await expect(tiles).toHaveCount(2);
   await expect(
     page.getByRole("button", { name: "Remove filter Sharpness ≥ 50%" }),
   ).toBeVisible();
-  await page.getByTestId("min-sharpness-0").click();
+  await page.getByTestId("min-sharpness").fill("0");
+  await expect(tiles).toHaveCount(3);
+
+  // A maximum keeps only the least sharp shot.
+  await page.getByTestId("max-sharpness").fill("49");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles).toHaveAttribute("data-photo-id", String(soft!.id));
+  await page.screenshot({ path: test.info().outputPath("range-filter.png") });
+  await page.getByTestId("max-sharpness").fill("100");
   await expect(tiles).toHaveCount(3);
 
   // Best only keeps the sharp shot of the series and the single photo.

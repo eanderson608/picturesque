@@ -149,6 +149,14 @@
           title={t("tile.eyesTitle")}
           data-testid="tile-eyes-closed">{t("tile.eyes")}</span
         >{/if}
+      {#if photo.sharpness !== null}<span
+          class="badge"
+          title={t("tile.sharpnessTitle")}
+          data-testid="tile-sharpness"
+          >{t("tile.sharpness", {
+            percent: Math.round(photo.sharpness * 100),
+          })}</span
+        >{/if}
       {#if showQuality && quality}<span
           class="badge"
           title={t("tile.qualityTitle")}

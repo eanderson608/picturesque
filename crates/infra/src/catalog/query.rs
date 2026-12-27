@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use picturesque_app::analysis::faces::FaceAnalyzer;
 use picturesque_app::analysis::technical::TechnicalAnalyzer;
 use picturesque_app::library::{
     CameraFacet, CameraKey, Counted, FlagCount, PhotoFacets, PhotoPage, PhotoQuery, PhotoSort,
@@ -168,29 +169,31 @@ fn photo_filters(
         }
         add(&format!("({})", any.join(" OR ")), vals);
     }
-    for (field, min) in [
-        ("sharpness", query.min_sharpness),
-        ("exposure", query.min_exposure),
-        ("noise", query.min_noise),
+    let column =
+        |name: &str| format!("(SELECT ps.{name} FROM photo_score ps WHERE ps.photo_id = p.id)");
+    for (score, min, max) in [
+        (sharpness_sql(), query.min_sharpness, query.max_sharpness),
+        (
+            score_sql("exposure"),
+            query.min_exposure,
+            query.max_exposure,
+        ),
+        (score_sql("noise"), query.min_noise, query.max_noise),
+        (
+            column("aesthetic"),
+            query.min_aesthetic,
+            query.max_aesthetic,
+        ),
+        (column("critique"), query.min_critique, query.max_critique),
     ] {
-        if let Some(min) = min {
-            add(
-                &format!("{} >= ?", score_sql(field)),
-                vec![Value::Real(f64::from(min))],
-            );
+        for (op, limit) in [(">=", min), ("<=", max)] {
+            if let Some(limit) = limit {
+                add(
+                    &format!("{score} {op} ?"),
+                    vec![Value::Real(f64::from(limit))],
+                );
+            }
         }
-    }
-    if let Some(min) = query.min_aesthetic {
-        add(
-            "(SELECT ps.aesthetic FROM photo_score ps WHERE ps.photo_id = p.id) >= ?",
-            vec![Value::Real(f64::from(min))],
-        );
-    }
-    if let Some(min) = query.min_critique {
-        add(
-            "(SELECT ps.critique FROM photo_score ps WHERE ps.photo_id = p.id) >= ?",
-            vec![Value::Real(f64::from(min))],
-        );
     }
     if query.hide_closed_eyes == Some(true) {
         add(
@@ -270,6 +273,23 @@ fn score_sql(field: &str) -> String {
           WHERE an.photo_id = p.id AND an.analyzer = '{}')",
         TechnicalAnalyzer::ID.name
     )
+}
+
+/// SQL for how sharp photo `p` is: the sharper of the whole photo and its
+/// main faces (the largest, and any at least half its size), so a portrait
+/// with a soft background does not count as blurry. NULL until analyzed.
+fn sharpness_sql() -> String {
+    let frame = score_sql("sharpness");
+    let area = "json_extract(f.value, '$.width') * json_extract(f.value, '$.height')";
+    let face = format!(
+        "(SELECT max(json_extract(f.value, '$.sharpness'))
+          FROM analysis fa, json_each(fa.result, '$.faces') f
+          WHERE fa.photo_id = p.id AND fa.analyzer = '{name}'
+            AND {area} >= 0.5 * (SELECT max({area})
+                                 FROM json_each(fa.result, '$.faces') f))",
+        name = FaceAnalyzer::ID.name
+    );
+    format!("max({frame}, coalesce({face}, {frame}))")
 }
 
 /// Whether photo `p` is auto-picked: a suggested keeper the user has not
@@ -495,13 +515,15 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                                      JOIN decision bd ON bd.photo_id = b.photo_id
                                      WHERE b.leaf_id = sm.leaf_id AND b.best IS NOT NULL
                                        AND bd.flag = 'reject')
-                     THEN pss.reject_reason END
+                     THEN pss.reject_reason END,
+                {sharpness}
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
                 LEFT JOIN photo_score pss ON pss.photo_id = p.id
          ORDER BY {}",
-        order_by(sort)
+        order_by(sort),
+        sharpness = sharpness_sql(),
     );
     let mut stmt = conn.prepare_cached(&sql).map_err(storage)?;
     let mut photos = stmt
@@ -549,6 +571,7 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 view: row.get(27)?,
                 settings_tag: row.get(28)?,
                 quality: quality.map(|q| q as f32),
+                sharpness: row.get::<_, Option<f64>>(32)?.map(|s| s as f32),
                 aesthetic: row.get::<_, Option<f64>>(18)?.map(|a| a as f32),
                 eyes_closed: row.get(19)?,
                 faces: row.get(20)?,

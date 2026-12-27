@@ -38,6 +38,9 @@ pub fn default_analyzers() -> Vec<Arc<dyn Analyzer>> {
 /// Longest edge of the pixels analyzers receive.
 pub const ANALYSIS_EDGE: u32 = 1024;
 
+/// "No shrinking" for [`Analyzer::refine`]'s image.
+const FULL_EDGE: u32 = 1 << 20;
+
 /// What an analyzer gets for one photo.
 #[derive(Debug)]
 pub struct AnalysisInput<'a> {
@@ -51,6 +54,15 @@ pub trait Analyzer: Send + Sync {
     fn id(&self) -> AnalyzerId;
 
     fn analyze(&self, input: &AnalysisInput<'_>) -> Result<serde_json::Value, String>;
+
+    /// Whether [`Analyzer::refine`] needs the full-resolution photo.
+    fn needs_full_resolution(&self) -> bool {
+        false
+    }
+
+    /// Improves a result of [`Analyzer::analyze`] with the full-resolution
+    /// photo (the RAW file of a pair), for measures a preview cannot make.
+    fn refine(&self, _full: &RgbImage, _result: &mut serde_json::Value) {}
 
     /// Whether the analyzer can run now (an AI analyzer needs its model
     /// downloaded). Photos are not pending for analyzers that are not
@@ -420,8 +432,15 @@ impl AnalysisService {
         if image.is_err() && self.thumbnails.cache_full() {
             return Err(CACHE_FULL.into());
         }
+        // Decoded once, and only when an analyzer asks for it.
+        let full = needed
+            .iter()
+            .any(|a| a.needs_full_resolution())
+            .then(|| self.thumbnails.source(&photo))
+            .flatten()
+            .and_then(|path| self.pixels.load(&path, FULL_EDGE).ok());
         for analyzer in needed {
-            let result = match &image {
+            let mut result = match &image {
                 Ok(image) => analyzer
                     .analyze(&AnalysisInput {
                         photo: &photo,
@@ -430,6 +449,11 @@ impl AnalysisService {
                     .unwrap_or_else(|e| serde_json::json!({ "error": e })),
                 Err(e) => serde_json::json!({ "error": e }),
             };
+            if let Some(full) = &full
+                && result.get("error").is_none()
+            {
+                analyzer.refine(full, &mut result);
+            }
             if let Err(CatalogError::Full) = self.catalog.store_analysis(id, analyzer.id(), &result)
             {
                 return Err(CATALOG_FULL.into());

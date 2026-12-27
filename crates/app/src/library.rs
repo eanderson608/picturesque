@@ -87,6 +87,18 @@ pub struct PhotoQuery {
     /// the library's critiques); photos without a critique never match.
     #[ts(optional)]
     pub min_critique: Option<f32>,
+    /// Upper ends of the score ranges, 0–1, inclusive. Like the minimums,
+    /// photos without the score never match.
+    #[ts(optional)]
+    pub max_sharpness: Option<f32>,
+    #[ts(optional)]
+    pub max_exposure: Option<f32>,
+    #[ts(optional)]
+    pub max_noise: Option<f32>,
+    #[ts(optional)]
+    pub max_aesthetic: Option<f32>,
+    #[ts(optional)]
+    pub max_critique: Option<f32>,
     /// Hide photos where someone important has closed eyes.
     #[ts(optional)]
     pub hide_closed_eyes: Option<bool>,
@@ -133,6 +145,11 @@ impl PhotoQuery {
             ("min_noise", self.min_noise),
             ("min_aesthetic", self.min_aesthetic),
             ("min_critique", self.min_critique),
+            ("max_sharpness", self.max_sharpness),
+            ("max_exposure", self.max_exposure),
+            ("max_noise", self.max_noise),
+            ("max_aesthetic", self.max_aesthetic),
+            ("max_critique", self.max_critique),
         ] {
             if value.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
                 return Err(format!("`{name}` must be between 0 and 1."));
@@ -202,6 +219,8 @@ pub struct PhotoSummary {
     pub settings_tag: Option<String>,
     /// Combined quality score, 0–1; `null` until analyzed.
     pub quality: Option<f32>,
+    /// Technical sharpness, 0–1; `null` until analyzed.
+    pub sharpness: Option<f32>,
     /// Aesthetic score, 0–1, once the CLIP model ran.
     pub aesthetic: Option<f32>,
     /// Whether someone important has closed eyes; `null` when undecided
@@ -549,6 +568,8 @@ mod tests {
         assert!(q(|q| q.min_critique = Some(1.5)).is_err());
         assert!(q(|q| q.min_critique = Some(0.5)).is_ok());
         assert!(q(|q| q.min_exposure = Some(0.0)).is_ok());
+        assert!(q(|q| q.max_sharpness = Some(-0.1)).is_err());
+        assert!(q(|q| q.max_critique = Some(1.0)).is_ok());
     }
 
     #[test]

@@ -6,6 +6,7 @@ function photo(over: Partial<PhotoSummary>): PhotoSummary {
   return {
     id: 7,
     has_raw: false,
+    sharpness: null,
     has_image: true,
     file_name: "a.JPG",
     ...over,

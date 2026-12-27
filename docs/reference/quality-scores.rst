@@ -13,22 +13,19 @@ The loupe shows them as percentages under **Quality**.
 Sharpness
 ---------
 
-The variance of the Laplacian (a measure of fine edge contrast) in each
-tile of an 8 × 8 grid.
+The width of strong edges, measured on the full-resolution photo (the RAW
+file of a pair): focus blur and camera shake widen it. The five sharpest of
+8 × 6 tiles decide, so a soft background does not count against a shot, and
+each tile is judged by its worse edge direction. Faces of 250 pixels or more
+are measured the same way; smaller ones, and dim faces too grainy to judge,
+take the photo's sharpness. The
+thresholds were calibrated on 20 MP RAW files from one camera. A photo whose
+original cannot be decoded keeps the earlier preview measure (the variance
+of the Laplacian).
 
-- **Subject-weighted:** the subject is usually the sharpest region, so the
-  best sixteenth of tiles is used, not the average. A sharp portrait on a
-  blurred background scores as sharp.
-- **Centre-weighted:** tiles count from 100 % at the centre down to 50 %
-  in the corners.
-- **Noise-corrected:** noise also raises the Laplacian variance. The
-  estimated noise contribution is subtracted, so noisy photos do not look
-  sharp.
-
-The score rises with the logarithm of the variance, from 0 at 20 to 1 at
-1000. On camera samples, sharp photos measure about 850–16,000, the same
-photos slightly soft (1 px blur) 75–650, and clearly blurred (3 px blur)
-5–70.
+The sharpness filter and the badge on a thumbnail show the sharper of the
+whole photo and its main faces (the largest, and any at least half its
+size), so a portrait with a soft background does not count as blurry.
 
 Exposure
 --------
@@ -63,5 +60,5 @@ Versions
 --------
 
 The scores are stored with the analyzer version (``technical``, version
-1). When the algorithm changes, the version is raised and photos are
+2). When the algorithm changes, the version is raised and photos are
 rescored in the background.

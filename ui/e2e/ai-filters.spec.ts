@@ -50,7 +50,7 @@ test("filters by AI signals and explains scores", async ({ page, request }) => {
   await expect(count).toHaveText("2 photos");
 
   // The aesthetic threshold matches the query API.
-  await page.getByTestId("min-aesthetic-50").click();
+  await page.getByTestId("min-aesthetic").fill("50");
   const expected = (
     await call<Page>(request, "query_photos", {
       from: DAY,
@@ -61,7 +61,7 @@ test("filters by AI signals and explains scores", async ({ page, request }) => {
   await expect(count).toHaveText(
     `${expected} ${expected === 1 ? "photo" : "photos"}`,
   );
-  await page.getByTestId("min-aesthetic-0").click();
+  await page.getByTestId("min-aesthetic").fill("0");
 
   // No faces in these photos: "without people" keeps both, "with" none.
   await page.getByTestId("filter-people-true").click();

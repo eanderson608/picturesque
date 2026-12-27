@@ -155,6 +155,12 @@ impl ThumbnailService {
         Ok(self.settings.load_settings()?.pair_view)
     }
 
+    /// The photo's original file in the library, the RAW of a pair.
+    pub fn source(&self, photo: &Photo) -> Option<PathBuf> {
+        let root = self.settings.load_settings().ok()?.library_root?;
+        Some(root.join(&photo.assets.shown(PairView::Raw).path))
+    }
+
     /// The cached image of a photo's `view` file, generated if missing.
     pub fn image(
         &self,

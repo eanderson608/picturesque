@@ -49,6 +49,7 @@ interface Saved {
   lens: string | null;
   place: PlaceFilter | null;
   minScores: Record<Score, number>;
+  maxScores: Record<Score, number>;
   bestOnly: boolean;
   hideClosedEyes: boolean;
   people: boolean | null;
@@ -66,6 +67,14 @@ const NO_SCORES: Record<Score, number> = {
   critique: 0,
 };
 
+const ALL_SCORES: Record<Score, number> = {
+  sharpness: 1,
+  exposure: 1,
+  noise: 1,
+  aesthetic: 1,
+  critique: 1,
+};
+
 /** The library's filters. Kept for the session (sessionStorage). */
 export class Filters {
   from = $state("");
@@ -78,8 +87,10 @@ export class Filters {
   cameraLabel = $state("");
   lens = $state<string | null>(null);
   place = $state<PlaceFilter | null>(null);
-  /** Minimum technical scores, 0–1 (0: any). */
+  /** Lower ends of the score ranges, 0–1 (0: none). */
   minScores = $state<Record<Score, number>>({ ...NO_SCORES });
+  /** Upper ends of the score ranges, 0–1 (1: none). */
+  maxScores = $state<Record<Score, number>>({ ...ALL_SCORES });
   /** Hide series members other than the best photo. */
   bestOnly = $state(false);
   /** Hide photos where someone has closed eyes. */
@@ -128,6 +139,7 @@ export class Filters {
         this.lens = saved.lens ?? null;
         this.place = saved.place ?? null;
         this.minScores = { ...NO_SCORES, ...saved.minScores };
+        this.maxScores = { ...ALL_SCORES, ...saved.maxScores };
         this.bestOnly = saved.bestOnly ?? false;
         this.search = saved.search ?? "";
         this.hideClosedEyes = saved.hideClosedEyes ?? false;
@@ -155,13 +167,10 @@ export class Filters {
       q.country_code = this.place.country_code;
       if (this.place.city) q.city = this.place.city;
     }
-    if (this.minScores.sharpness > 0)
-      q.min_sharpness = this.minScores.sharpness;
-    if (this.minScores.exposure > 0) q.min_exposure = this.minScores.exposure;
-    if (this.minScores.noise > 0) q.min_noise = this.minScores.noise;
-    if (this.minScores.aesthetic > 0)
-      q.min_aesthetic = this.minScores.aesthetic;
-    if (this.minScores.critique > 0) q.min_critique = this.minScores.critique;
+    for (const score of Object.keys(SCORE_LABELS) as Score[]) {
+      if (this.minScores[score] > 0) q[`min_${score}`] = this.minScores[score];
+      if (this.maxScores[score] < 1) q[`max_${score}`] = this.maxScores[score];
+    }
     if (this.hideClosedEyes) q.hide_closed_eyes = true;
     if (this.people !== null) q.people = this.people;
     if (this.person !== null) q.person = this.person;
@@ -217,14 +226,24 @@ export class Filters {
       chips.push({ label: this.place.label, clear: () => (this.place = null) });
     for (const score of Object.keys(SCORE_LABELS) as Score[]) {
       const min = this.minScores[score];
-      if (min > 0)
-        chips.push({
-          label: t("filter.chip.score", {
-            score: t(SCORE_LABELS[score]),
-            percent: Math.round(min * 100),
-          }),
-          clear: () => (this.minScores = { ...this.minScores, [score]: 0 }),
-        });
+      const max = this.maxScores[score];
+      if (min === 0 && max === 1) continue;
+      const name = t(SCORE_LABELS[score]);
+      const low = Math.round(min * 100);
+      const high = Math.round(max * 100);
+      chips.push({
+        label:
+          max === 1
+            ? t("filter.chip.score", { score: name, percent: low })
+            : min === 0
+              ? t("filter.chip.scoreMax", { score: name, percent: high })
+              : t("filter.chip.scoreRange", {
+                  score: name,
+                  min: low,
+                  max: high,
+                }),
+        clear: () => this.setRange(score, 0, 1),
+      });
     }
     if (this.bestOnly)
       chips.push({
@@ -256,6 +275,11 @@ export class Filters {
     return chips;
   }
 
+  setRange(score: Score, min: number, max: number): void {
+    this.minScores = { ...this.minScores, [score]: min };
+    this.maxScores = { ...this.maxScores, [score]: max };
+  }
+
   toggleFlag(flag: Flag): void {
     this.flags = this.flags.includes(flag)
       ? this.flags.filter((f) => f !== flag)
@@ -277,6 +301,7 @@ export class Filters {
     this.lens = null;
     this.place = null;
     this.minScores = { ...NO_SCORES };
+    this.maxScores = { ...ALL_SCORES };
     this.bestOnly = false;
     this.hideClosedEyes = false;
     this.people = null;
@@ -296,6 +321,7 @@ export class Filters {
       lens: this.lens,
       place: this.place,
       minScores: this.minScores,
+      maxScores: this.maxScores,
       bestOnly: this.bestOnly,
       hideClosedEyes: this.hideClosedEyes,
       people: this.people,

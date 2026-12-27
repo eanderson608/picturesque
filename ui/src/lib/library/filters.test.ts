@@ -179,6 +179,29 @@ describe("Filters", () => {
     expect(f.toQuery()).toEqual({ sort: "quality_desc" });
   });
 
+  it("filters on score ranges", () => {
+    const storage = memoryStorage();
+    const f = new Filters(storage);
+    f.setRange("sharpness", 0, 0.4);
+    f.setRange("noise", 0.2, 0.9);
+    expect(f.toQuery()).toEqual({
+      max_sharpness: 0.4,
+      min_noise: 0.2,
+      max_noise: 0.9,
+    });
+    expect(f.chips.map((c) => c.label)).toEqual([
+      "Sharpness ≤ 40%",
+      "Low noise 20–90%",
+    ]);
+    f.save();
+    expect(new Filters(storage).toQuery()).toEqual(f.toQuery());
+
+    f.chips[1]!.clear();
+    expect(f.toQuery()).toEqual({ max_sharpness: 0.4 });
+    f.clear();
+    expect(f.toQuery()).toEqual({});
+  });
+
   it("keeps the search as a chip, outside the query", () => {
     const f = new Filters(memoryStorage());
     f.search = "dog on a beach";

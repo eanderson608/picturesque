@@ -1075,6 +1075,16 @@ fn score_thresholds_best_only_and_quality_sort() {
         [1]
     );
     assert_eq!(q(&|q| q.min_sharpness = Some(0.0)), [1, 2, 3]);
+    // A maximum alone, and a range; unanalyzed photos match neither.
+    assert_eq!(q(&|q| q.max_sharpness = Some(1.0)), [1, 2, 3]);
+    assert_eq!(q(&|q| q.max_sharpness = Some(0.4)), [2]);
+    assert_eq!(
+        q(&|q| {
+            q.min_sharpness = Some(0.5);
+            q.max_sharpness = Some(0.4)
+        }),
+        [0_i64; 0]
+    );
     let facets = c
         .facets(Some(&PhotoQuery {
             min_sharpness: Some(0.5),
@@ -1154,6 +1164,7 @@ fn ai_signals_filter_and_show_in_summaries() {
         ids(&c, q)
     };
     assert_eq!(q(&|q| q.min_aesthetic = Some(0.5)), [1]);
+    assert!(!q(&|q| q.max_aesthetic = Some(0.4)).contains(&1));
     assert_eq!(q(&|q| q.hide_closed_eyes = Some(true)), [1, 3, 5, 6, 4]);
     assert_eq!(q(&|q| q.people = Some(true)), [1, 2]);
     assert_eq!(q(&|q| q.people = Some(false)), [3, 5, 6, 4]);

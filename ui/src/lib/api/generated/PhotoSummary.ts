@@ -66,6 +66,10 @@ settings_tag: string | null,
  */
 quality: number | null, 
 /**
+ * Technical sharpness, 0–1; `null` until analyzed.
+ */
+sharpness: number | null, 
+/**
  * Aesthetic score, 0–1, once the CLIP model ran.
  */
 aesthetic: number | null, 

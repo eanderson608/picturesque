@@ -58,6 +58,11 @@ min_aesthetic?: number,
  */
 min_critique?: number, 
 /**
+ * Upper ends of the score ranges, 0–1, inclusive. Like the minimums,
+ * photos without the score never match.
+ */
+max_sharpness?: number, max_exposure?: number, max_noise?: number, max_aesthetic?: number, max_critique?: number, 
+/**
  * Hide photos where someone important has closed eyes.
  */
 hide_closed_eyes?: boolean, 

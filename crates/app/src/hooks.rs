@@ -47,11 +47,16 @@ impl EventSink for EventHooks {
     fn emit(&self, event: &AppEvent) {
         self.inner.emit(event);
         match event {
-            AppEvent::AnalysisProgress(_) => {
-                if let Some(series) = self.series.get() {
+            AppEvent::AnalysisProgress(status) => {
+                // Regrouping reads every result in the library, so while a
+                // large batch is analyzed it runs only now and then.
+                let regroup = status.analyzed >= status.total
+                    || status.total - status.analyzed < 20
+                    || status.analyzed.is_multiple_of(500);
+                if let Some(series) = self.series.get().filter(|_| regroup) {
                     series.notify();
                 }
-                if let Some(people) = self.people.get() {
+                if let Some(people) = self.people.get().filter(|_| regroup) {
                     people.notify();
                 }
                 if let Some(embeddings) = self.embeddings.get() {

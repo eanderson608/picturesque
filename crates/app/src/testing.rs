@@ -626,6 +626,7 @@ impl PhotoCatalog for MemoryCatalog {
                     view: None,
                     settings_tag: None,
                     quality: None,
+                    sharpness: None,
                     aesthetic: None,
                     eyes_closed: None,
                     faces: 0,

@@ -15,6 +15,9 @@ use picturesque_core::faces::{
 use picturesque_core::pixels::RgbImage;
 use picturesque_core::quality::technical_scores;
 use picturesque_core::ranking::FaceSignal;
+use picturesque_core::sharpness::{
+    face_edge_width, face_score, face_too_grainy, frame_edge_width, frame_score,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -109,7 +112,7 @@ pub struct FaceAnalyzer {
 impl FaceAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "faces",
-        version: 4,
+        version: 6,
     };
 
     pub fn new(
@@ -285,6 +288,42 @@ impl Analyzer for FaceAnalyzer {
         }
         Ok(serde_json::json!({ "faces": faces, "signatures": signatures }))
     }
+
+    fn needs_full_resolution(&self) -> bool {
+        true
+    }
+
+    /// Measures each face's sharpness again on the full-resolution photo.
+    fn refine(&self, full: &RgbImage, result: &mut Value) {
+        let Some(found) = result.get_mut("faces").and_then(Value::as_array_mut) else {
+            return;
+        };
+        if found.is_empty() {
+            return;
+        }
+        let frame = frame_score(frame_edge_width(full));
+        for face in found {
+            face["sharpness"] = full_face_sharpness(full, face).unwrap_or(frame).into();
+        }
+    }
+}
+
+/// The worse of the whole face box and its middle (eyes to mouth): a box
+/// corner can hold crisp background behind a blurred face. `None` for faces
+/// under 250 pixels, too small to judge, and for faces too grainy to.
+fn full_face_sharpness(image: &RgbImage, face: &Value) -> Option<f32> {
+    let get = |key: &str| face[key].as_f64();
+    let (iw, ih) = (f64::from(image.width()), f64::from(image.height()));
+    let (x, y) = (get("x")? * iw, get("y")? * ih);
+    let (w, h) = (get("width")? * iw, get("height")? * ih);
+    if w.min(h) < 250.0 || face_too_grainy(&image.crop(x as u32, y as u32, w as u32, h as u32)) {
+        return None;
+    }
+    let score = |x: f64, y: f64, w: f64, h: f64| {
+        let crop = image.crop(x as u32, y as u32, w as u32, h as u32);
+        face_score(face_edge_width(&crop))
+    };
+    Some(score(x, y, w, h).min(score(x + 0.15 * w, y + 0.2 * h, 0.7 * w, 0.7 * h)))
 }
 
 #[cfg(test)]

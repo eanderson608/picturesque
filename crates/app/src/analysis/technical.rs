@@ -1,6 +1,8 @@
 //! Technical quality (sharpness, exposure, noise) as an analyzer.
 
+use picturesque_core::pixels::RgbImage;
 use picturesque_core::quality::{TechnicalScores, technical_scores};
+use picturesque_core::sharpness::{frame_edge_width, frame_score};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -15,7 +17,7 @@ pub struct TechnicalAnalyzer;
 impl TechnicalAnalyzer {
     pub const ID: AnalyzerId = AnalyzerId {
         name: "technical",
-        version: 1,
+        version: 2,
     };
 }
 
@@ -26,6 +28,28 @@ impl Analyzer for TechnicalAnalyzer {
 
     fn analyze(&self, input: &AnalysisInput<'_>) -> Result<serde_json::Value, String> {
         serde_json::to_value(technical_scores(input.image)).map_err(|e| e.to_string())
+    }
+
+    fn needs_full_resolution(&self) -> bool {
+        true
+    }
+
+    /// Replaces the preview's sharpness with the edge-width measure.
+    fn refine(&self, full: &RgbImage, result: &mut serde_json::Value) {
+        let Ok(mut s) = serde_json::from_value::<TechnicalScores>(result.clone()) else {
+            return;
+        };
+        s.sharpness = frame_score(frame_edge_width(full));
+        // Ranking compares `log2(laplacian_variance) / 4` between photos of
+        // a series; storing 16^sharpness makes that the difference of the
+        // new scores.
+        s.laplacian_variance = 16f32.powf(s.sharpness);
+        s.overall = s.sharpness.max(0.01).powf(0.6)
+            * s.exposure.max(0.01).powf(0.3)
+            * s.noise.max(0.01).powf(0.1);
+        if let Ok(value) = serde_json::to_value(s) {
+            *result = value;
+        }
     }
 }
 
